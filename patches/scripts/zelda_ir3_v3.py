@@ -50,9 +50,11 @@ new_pre = """   /* We always have to expand booleans */
       const char *e = getenv("IR3_FAST_PREAMBLE");
       ir3_fast_preamble = e ? atoi(e) : 1;
    }
-   if (ir3_fast_preamble &&
+   if (ir3_fast_preamble == 1)
+      return 0;
+   if (ir3_fast_preamble == 2 &&
        (v->type == MESA_SHADER_COMPUTE || v->type == MESA_SHADER_VERTEX))
       return 0;"""
 
 patch_file("src/freedreno/ir3/ir3_nir.c", old_math, new_math, "FP32 fast-math fusion (IR3_FAST_MATH)")
-patch_file("src/freedreno/ir3/ir3_nir_opt_preamble.c", old_pre, new_pre, "aggressive VS/CS wave preamble (IR3_FAST_PREAMBLE)")
+patch_file("src/freedreno/ir3/ir3_nir_opt_preamble.c", old_pre, new_pre, "all-stage wave preamble VS/CS/FS (IR3_FAST_PREAMBLE)")

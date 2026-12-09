@@ -68,7 +68,7 @@ old_sched = """   if (ctx->sy_index - ctx->first_outstanding_sy_index >= 8 && is
 new_sched = """   static int ir3_max_sy = -1;
    if (ir3_max_sy < 0) {
       const char *e = getenv("IR3_MAX_SY");
-      ir3_max_sy = e ? atoi(e) : 12;
+      ir3_max_sy = e ? atoi(e) : 8;
    }
    if (ctx->sy_index - ctx->first_outstanding_sy_index >= ir3_max_sy && is_sy_producer(instr))
       return true;
@@ -76,12 +76,28 @@ new_sched = """   static int ir3_max_sy = -1;
    static int ir3_max_ss = -1;
    if (ir3_max_ss < 0) {
       const char *e = getenv("IR3_MAX_SS");
-      ir3_max_ss = e ? atoi(e) : 12;
+      ir3_max_ss = e ? atoi(e) : 8;
    }
    if (ctx->ss_index - ctx->first_outstanding_ss_index >= ir3_max_ss && is_ss_producer(instr))
       return true;"""
 
+old_wave = """      } else {
+         return regs_count * 2 <= compiler->reg_size_vec4 / 4;
+      }"""
+
+new_wave = """      } else {
+         static int ir3_wave128_div = -1;
+         if (ir3_wave128_div < 0) {
+            const char *e = getenv("IR3_WAVE128_DIV");
+            ir3_wave128_div = e ? atoi(e) : 1;
+            if (ir3_wave128_div < 1)
+               ir3_wave128_div = 1;
+         }
+         return regs_count * 2 <= compiler->reg_size_vec4 / ir3_wave128_div;
+      }"""
+
 patch_file("src/freedreno/ir3/ir3_nir.c", old_math, new_math, "FP32 fast-math fusion (IR3_FAST_MATH)")
 patch_file("src/freedreno/ir3/ir3_nir_opt_preamble.c", old_pre, new_pre, "all-stage wave preamble VS/CS/FS (IR3_FAST_PREAMBLE)")
 patch_file("src/freedreno/ir3/ir3_compiler.c", old_unroll, new_unroll, "slim shaders loop unrolling 32->8")
-patch_file("src/freedreno/ir3/ir3_sched.c", old_sched, new_sched, "wider tex/SFU pipelining 8->12 (IR3_MAX_SY/SS)")
+patch_file("src/freedreno/ir3/ir3_sched.c", old_sched, new_sched, "tunable tex/SFU pipelining default 8 (IR3_MAX_SY/SS)")
+patch_file("src/freedreno/ir3/ir3.c", old_wave, new_wave, "unlock wave128 for heavy FP32 CS/FS (IR3_WAVE128_DIV)")

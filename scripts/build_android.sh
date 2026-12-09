@@ -13,6 +13,12 @@ python3 "$root/scripts/apply_patches.py" android "$work/mesa" 2>&1 | tee "$work/
 (cd "$work/mesa" && BUILD_VARIANT="${BUILD_VARIANT:-p1}" python3 "$root/patches/scripts/apply_perf_variant.py") 2>&1 | tee -a "$work/patch.log"
 (cd "$work/mesa" && python3 "$root/patches/scripts/zelda_a735_v2.py") 2>&1 | tee -a "$work/patch.log"
 (cd "$work/mesa" && python3 "$root/patches/scripts/zelda_ir3_v3.py") 2>&1 | tee -a "$work/patch.log"
+(cd "$work/mesa" && python3 "$root/patches/scripts/30-tu-z-mutable.py") 2>&1 | tee -a "$work/patch.log"
+(cd "$work/mesa" && python3 "$root/patches/scripts/31-tu-z-lrz-rescue.py") 2>&1 | tee -a "$work/patch.log"
+(cd "$work/mesa" && python3 "$root/patches/scripts/60-tu-sysmem-wfi-relax.py") 2>&1 | tee -a "$work/patch.log"
+(cd "$work/mesa" && python3 "$root/patches/scripts/61-tu-lrz-fs-sideeffects-no-invalidate.py") 2>&1 | tee -a "$work/patch.log"
+(cd "$work/mesa" && python3 "$root/patches/scripts/62-tu-draw-state-skip-identical.py") 2>&1 | tee -a "$work/patch.log"
+(cd "$work/mesa" && python3 "$root/patches/scripts/63-ir3-sched-prefer-lower-live.py") 2>&1 | tee -a "$work/patch.log"
 
 cat > "$work/cross.ini" <<INI
 [binaries]

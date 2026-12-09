@@ -6,7 +6,7 @@ on:
       mesa_ref:
         description: 'Mesa commit/branch (5734e228 = exact v1.4.1, or main)'
         required: true
-        default: '5734e228'
+        default: 'main'
       perf_variant:
         description: 'Clock lock mode: p1 (40ms PWR_MAX), p (1000-sub), p2 (governor off)'
         required: true

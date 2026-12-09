@@ -79,4 +79,4 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: DD-Turnip-A735-Perf-${{ inputs.perf_variant }}-${{ env.MESA_SHA }}
-          path: DD-Turnip-A735-Perf-*.zip
+          path: dist/

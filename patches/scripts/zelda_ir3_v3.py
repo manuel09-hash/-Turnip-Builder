@@ -1,0 +1,58 @@
+#!/usr/bin/env python3
+import sys
+
+def patch_file(path, old, new, label):
+    with open(path, "r") as f:
+        s = f.read()
+    if new in s:
+        print(f"  {path}: {label} - already applied")
+        return
+    if old not in s:
+        print(f"  ERROR: {path}: anchor absent for {label}", file=sys.stderr)
+        sys.exit(1)
+    with open(path, "w") as f:
+        f.write(s.replace(old, new, 1))
+    print(f"  {path}: {label} - OK")
+
+old_math = """      progress |= OPT(s, nir_opt_fp_math_ctrl);
+      progress |= OPT(s, nir_opt_algebraic);"""
+
+new_math = """      static int ir3_fast_math = -1;
+      if (ir3_fast_math < 0) {
+         const char *e = getenv("IR3_FAST_MATH");
+         ir3_fast_math = e ? atoi(e) : 1;
+      }
+      if (ir3_fast_math) {
+         nir_foreach_function (function, s) {
+            if (!function->impl)
+               continue;
+            nir_foreach_block (block, function->impl) {
+               nir_foreach_instr (instr, block) {
+                  if (instr->type == nir_instr_type_alu)
+                     nir_instr_as_alu(instr)->fp_math_ctrl = 0;
+               }
+            }
+         }
+      }
+      progress |= OPT(s, nir_opt_fp_math_ctrl);
+      progress |= OPT(s, nir_opt_algebraic);"""
+
+old_pre = """   /* We always have to expand booleans */
+   if (def->bit_size == 1)
+      return def->num_components;"""
+
+new_pre = """   /* We always have to expand booleans */
+   if (def->bit_size == 1)
+      return def->num_components;
+
+   static int ir3_fast_preamble = -1;
+   if (ir3_fast_preamble < 0) {
+      const char *e = getenv("IR3_FAST_PREAMBLE");
+      ir3_fast_preamble = e ? atoi(e) : 1;
+   }
+   if (ir3_fast_preamble &&
+       (v->type == MESA_SHADER_COMPUTE || v->type == MESA_SHADER_VERTEX))
+      return 0;"""
+
+patch_file("src/freedreno/ir3/ir3_nir.c", old_math, new_math, "FP32 fast-math fusion (IR3_FAST_MATH)")
+patch_file("src/freedreno/ir3/ir3_nir_opt_preamble.c", old_pre, new_pre, "aggressive VS/CS wave preamble (IR3_FAST_PREAMBLE)")

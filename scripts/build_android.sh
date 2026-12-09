@@ -12,6 +12,7 @@ git -c advice.detachedHead=false clone -q --shared "$mesa" "$work/mesa"
 python3 "$root/scripts/apply_patches.py" android "$work/mesa" 2>&1 | tee "$work/patch.log"
 (cd "$work/mesa" && BUILD_VARIANT="${BUILD_VARIANT:-p1}" python3 "$root/patches/scripts/apply_perf_variant.py") 2>&1 | tee -a "$work/patch.log"
 (cd "$work/mesa" && python3 "$root/patches/scripts/zelda_a735_v2.py") 2>&1 | tee -a "$work/patch.log"
+(cd "$work/mesa" && python3 "$root/patches/scripts/zelda_ir3_v3.py") 2>&1 | tee -a "$work/patch.log"
 
 cat > "$work/cross.ini" <<INI
 [binaries]

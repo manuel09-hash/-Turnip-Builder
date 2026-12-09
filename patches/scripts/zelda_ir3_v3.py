@@ -56,5 +56,32 @@ new_pre = """   /* We always have to expand booleans */
        (v->type == MESA_SHADER_COMPUTE || v->type == MESA_SHADER_VERTEX))
       return 0;"""
 
+old_unroll = "   .max_unroll_iterations = 32,"
+new_unroll = "   .max_unroll_iterations = 64,"
+
+old_sched = """   if (ctx->sy_index - ctx->first_outstanding_sy_index >= 8 && is_sy_producer(instr))
+      return true;
+
+   if (ctx->ss_index - ctx->first_outstanding_ss_index >= 8 && is_ss_producer(instr))
+      return true;"""
+
+new_sched = """   static int ir3_max_sy = -1;
+   if (ir3_max_sy < 0) {
+      const char *e = getenv("IR3_MAX_SY");
+      ir3_max_sy = e ? atoi(e) : 4;
+   }
+   if (ctx->sy_index - ctx->first_outstanding_sy_index >= ir3_max_sy && is_sy_producer(instr))
+      return true;
+
+   static int ir3_max_ss = -1;
+   if (ir3_max_ss < 0) {
+      const char *e = getenv("IR3_MAX_SS");
+      ir3_max_ss = e ? atoi(e) : 4;
+   }
+   if (ctx->ss_index - ctx->first_outstanding_ss_index >= ir3_max_ss && is_ss_producer(instr))
+      return true;"""
+
 patch_file("src/freedreno/ir3/ir3_nir.c", old_math, new_math, "FP32 fast-math fusion (IR3_FAST_MATH)")
 patch_file("src/freedreno/ir3/ir3_nir_opt_preamble.c", old_pre, new_pre, "all-stage wave preamble VS/CS/FS (IR3_FAST_PREAMBLE)")
+patch_file("src/freedreno/ir3/ir3_compiler.c", old_unroll, new_unroll, "aggressive loop unrolling 32->64")
+patch_file("src/freedreno/ir3/ir3_sched.c", old_sched, new_sched, "register-pressure cap tex/SFU 8->4 (IR3_MAX_SY/SS)")

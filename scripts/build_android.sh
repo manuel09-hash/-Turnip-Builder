@@ -42,7 +42,7 @@ INI
 flags="-O3 -march=armv9.2-a -mtune=cortex-x4 -D__ANDROID__ -Wno-error -Wno-deprecated-declarations -Wno-incompatible-pointer-types-discards-qualifiers -Wno-incompatible-pointer-types"
 CFLAGS="$flags" CXXFLAGS="$flags" meson setup "$work/build" "$work/mesa" \
   --cross-file "$work/cross.ini" --native-file "$work/native.ini" --prefix "$work/install" \
-  -Dbuildtype=release -Db_lto=true -Dstrip=true -Dplatforms=android -Dplatform-sdk-version=36 -Dandroid-stub=true \
+  -Dbuildtype=release -Dstrip=true -Dplatforms=android -Dplatform-sdk-version=36 -Dandroid-stub=true \
   -Dandroid-libbacktrace=disabled -Dgallium-drivers= -Dvulkan-drivers=freedreno -Dvulkan-beta=true \
   -Dfreedreno-kmds=kgsl -Degl=disabled -Dvideo-codecs=
 ninja -C "$work/build" -j "${BUILD_JOBS:-$(nproc)}" install

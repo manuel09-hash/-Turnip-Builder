@@ -1,100 +1,69 @@
-name: Build Custom Turnip Driver
+name: Build DD-Turnip A735-Perf
 
 on:
   workflow_dispatch:
     inputs:
       mesa_ref:
-        description: 'Mesa branch or tag (e.g. main, mesa-26.3.1)'
+        description: 'Mesa commit/branch (5734e228 = exact v1.4.1, or main)'
         required: true
-        default: 'main'
+        default: '5734e228'
+      perf_variant:
+        description: 'Clock lock mode: p1 (40ms PWR_MAX), p (1000-sub), p2 (governor off)'
+        required: true
+        default: 'p1'
       driver_name:
-        description: 'Custom driver display name'
+        description: 'Driver display name'
         required: true
-        default: 'Custom Turnip A735'
+        default: 'DD-Turnip v1.4.1 A735-Perf'
 
 jobs:
   build:
     runs-on: ubuntu-24.04
     steps:
-      - name: Checkout builder repo
+      - name: Checkout repo
         uses: actions/checkout@v4
 
       - name: Install build dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y ninja-build patchelf zip flex bison pkg-config \
-            glslang-tools ccache python3-pip python3-mako python3-yaml python3-packaging
+            glslang-tools python3-pip python3-mako python3-yaml python3-packaging
           pip3 install --break-system-packages --upgrade meson
 
-      - name: Clone Mesa
+      - name: Fetch Mesa
         run: |
-          git clone --depth=1 --branch "${{ inputs.mesa_ref }}" \
-            https://gitlab.freedesktop.org/mesa/mesa.git mesa
-          cd mesa
-          echo "MESA_SHA=$(git rev-parse --short HEAD)" >> "$GITHUB_ENV"
-          echo "MESA_VER=$(cat VERSION)" >> "$GITHUB_ENV"
+          mkdir -p work
+          if [[ "${{ inputs.mesa_ref }}" =~ ^[0-9a-f]{7,40}$ ]]; then
+            git init work/mesa
+            git -C work/mesa remote add origin https://gitlab.freedesktop.org/mesa/mesa.git
+            git -C work/mesa fetch --depth=1 origin "${{ inputs.mesa_ref }}"
+            git -C work/mesa checkout FETCH_HEAD
+          else
+            git clone --depth=1 --branch "${{ inputs.mesa_ref }}" \
+              https://gitlab.freedesktop.org/mesa/mesa.git work/mesa
+          fi
+          echo "MESA_SHA=$(git -C work/mesa rev-parse --short HEAD)" >> "$GITHUB_ENV"
+          echo "MESA_VER=$(tr -d '[:space:]' < work/mesa/VERSION)" >> "$GITHUB_ENV"
 
-      - name: Apply custom patches (if any)
+      - name: Build modded DD-Turnip Android (A735-Perf)
+        env:
+          BUILD_VARIANT: ${{ inputs.perf_variant }}
         run: |
-          shopt -s nullglob
-          for p in patches/*.patch; do
-            echo "Applying $p..."
-            git -C mesa apply "../$p"
-          done
-
-      - name: Configure & compile Turnip (Android arm64 + KGSL)
-        run: |
-          NDK="${ANDROID_NDK_LATEST_HOME:-$(ls -d /usr/local/lib/android/sdk/ndk/* | sort -V | tail -n1)}"
-          NDK_BIN="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin"
-          SDK_VER=34
-
-          cat <<CROSS > mesa/android-aarch64.txt
-          [binaries]
-          ar = '$NDK_BIN/llvm-ar'
-          c = ['ccache', '$NDK_BIN/aarch64-linux-android$SDK_VER-clang']
-          cpp = ['ccache', '$NDK_BIN/aarch64-linux-android$SDK_VER-clang++', '-fno-exceptions', '-fno-unwind-tables', '-fno-asynchronous-unwind-tables', '--start-no-unused-arguments', '-static-libstdc++', '--end-no-unused-arguments']
-          c_ld = 'lld'
-          cpp_ld = 'lld'
-          strip = '$NDK_BIN/llvm-strip'
-          pkgconfig = ['env', 'PKG_CONFIG_LIBDIR=NDKDIR/pkgconfig', '/usr/bin/pkg-config']
-
-          [host_machine]
-          system = 'android'
-          cpu_family = 'aarch64'
-          cpu = 'armv8'
-          endian = 'little'
-          CROSS
-
-          cd mesa
-          meson setup build-android-aarch64 \
-            --cross-file android-aarch64.txt \
-            -Dbuildtype=release \
-            -Dplatforms=android \
-            -Dplatform-sdk-version=$SDK_VER \
-            -Dandroid-stub=true \
-            -Dgallium-drivers= \
-            -Dvulkan-drivers=freedreno \
-            -Dvulkan-beta=true \
-            -Dfreedreno-kmds=kgsl \
-            -Db_lto=true \
-            -Degl=disabled \
-            -Dstrip=true
-
-          ninja -C build-android-aarch64
+          export ANDROID_NDK_HOME="${ANDROID_NDK_LATEST_HOME:-$(ls -d /usr/local/lib/android/sdk/ndk/* | sort -V | tail -n1)}"
+          chmod +x scripts/build_android.sh
+          ./scripts/build_android.sh work/mesa
 
       - name: Package AdrenoTools ZIP
         run: |
-          NDK="${ANDROID_NDK_LATEST_HOME:-$(ls -d /usr/local/lib/android/sdk/ndk/* | sort -V | tail -n1)}"
-          mkdir -p out
-          cp mesa/build-android-aarch64/src/freedreno/vulkan/libvulkan_freedreno.so out/vulkan.adreno.so
-          "$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip" --strip-unneeded out/vulkan.adreno.so
-          patchelf --set-soname vulkan.adreno.so out/vulkan.adreno.so
+          mkdir -p dist
+          cp out/android/libvulkan_freedreno.so dist/vulkan.adreno.so
+          patchelf --set-soname vulkan.adreno.so dist/vulkan.adreno.so
 
-          cat <<META > out/meta.json
+          cat <<META > dist/meta.json
           {
             "schemaVersion": 1,
-            "name": "${{ inputs.driver_name }} (${{ env.MESA_VER }}-${{ env.MESA_SHA }})",
-            "description": "Custom Turnip built from Mesa ${{ inputs.mesa_ref }} (${{ env.MESA_SHA }})",
+            "name": "${{ inputs.driver_name }}-${{ inputs.perf_variant }} (${{ env.MESA_SHA }})",
+            "description": "DD-Turnip v1.4.1 + 8sGen3 -O3/LTO + KGSL PWR_MAX (${{ inputs.perf_variant }}) + Android shuffle-broadcast",
             "author": "manuel09-hash",
             "packageVersion": "1",
             "vendor": "Mesa",
@@ -104,10 +73,10 @@ jobs:
           }
           META
 
-          cd out && zip -9 "../Turnip-${{ env.MESA_VER }}-${{ env.MESA_SHA }}.zip" meta.json vulkan.adreno.so
+          cd dist && zip -9 "../DD-Turnip-A735-Perf-${{ inputs.perf_variant }}-${{ env.MESA_SHA }}.zip" meta.json vulkan.adreno.so
 
       - name: Upload Driver ZIP
         uses: actions/upload-artifact@v4
         with:
-          name: Turnip-${{ env.MESA_VER }}-${{ env.MESA_SHA }}
-          path: Turnip-*.zip
+          name: DD-Turnip-A735-Perf-${{ inputs.perf_variant }}-${{ env.MESA_SHA }}
+          path: DD-Turnip-A735-Perf-*.zip

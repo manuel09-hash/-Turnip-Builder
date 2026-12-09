@@ -10,6 +10,7 @@ rm -rf "$work" "$out"
 mkdir -p "$work" "$out"
 git -c advice.detachedHead=false clone -q --shared "$mesa" "$work/mesa"
 python3 "$root/scripts/apply_patches.py" android "$work/mesa" 2>&1 | tee "$work/patch.log"
+(cd "$work/mesa" && BUILD_VARIANT="${BUILD_VARIANT:-p1}" python3 "$root/patches/scripts/apply_perf_variant.py") 2>&1 | tee -a "$work/patch.log"
 
 cat > "$work/cross.ini" <<INI
 [binaries]
@@ -38,10 +39,10 @@ c_ld = '$ndk/ld.lld'
 cpp_ld = '$ndk/ld.lld'
 INI
 
-flags="-D__ANDROID__ -Wno-error -Wno-deprecated-declarations -Wno-incompatible-pointer-types-discards-qualifiers -Wno-incompatible-pointer-types"
+flags="-O3 -march=armv9.2-a -mtune=cortex-x4 -D__ANDROID__ -Wno-error -Wno-deprecated-declarations -Wno-incompatible-pointer-types-discards-qualifiers -Wno-incompatible-pointer-types"
 CFLAGS="$flags" CXXFLAGS="$flags" meson setup "$work/build" "$work/mesa" \
   --cross-file "$work/cross.ini" --native-file "$work/native.ini" --prefix "$work/install" \
-  -Dbuildtype=release -Dstrip=true -Dplatforms=android -Dplatform-sdk-version=36 -Dandroid-stub=true \
+  -Dbuildtype=release -Db_lto=true -Dstrip=true -Dplatforms=android -Dplatform-sdk-version=36 -Dandroid-stub=true \
   -Dandroid-libbacktrace=disabled -Dgallium-drivers= -Dvulkan-drivers=freedreno -Dvulkan-beta=true \
   -Dfreedreno-kmds=kgsl -Degl=disabled -Dvideo-codecs=
 ninja -C "$work/build" -j "${BUILD_JOBS:-$(nproc)}" install

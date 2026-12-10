@@ -15,6 +15,7 @@ python3 "$root/scripts/apply_patches.py" android "$work/mesa" 2>&1 | tee "$work/
 (cd "$work/mesa" && python3 "$root/patches/scripts/zelda_ampere_v10.py") 2>&1 | tee -a "$work/patch.log"
 (cd "$work/mesa" && python3 "$root/patches/scripts/zelda_ir3_v3.py") 2>&1 | tee -a "$work/patch.log"
 (cd "$work/mesa" && python3 "$root/patches/scripts/zelda_cs_turbo_v9.py") 2>&1 | tee -a "$work/patch.log"
+(cd "$work/mesa" && python3 "$root/patches/scripts/zelda_cs_fp16_v11.py") 2>&1 | tee -a "$work/patch.log"
 (cd "$work/mesa" && python3 "$root/patches/scripts/31-tu-z-lrz-rescue.py") 2>&1 | tee -a "$work/patch.log"
 (cd "$work/mesa" && python3 "$root/patches/scripts/60-tu-sysmem-wfi-relax.py") 2>&1 | tee -a "$work/patch.log"
 (cd "$work/mesa" && python3 "$root/patches/scripts/61-tu-lrz-fs-sideeffects-no-invalidate.py") 2>&1 | tee -a "$work/patch.log"

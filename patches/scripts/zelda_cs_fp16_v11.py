@@ -77,7 +77,7 @@ inject = """      static int ir3_cs_fp16 = -1;
                      srcs[i] = nir_f2f16(&b, nir_mov_alu(&b, alu->src[i], c));
                   }
                   nir_def *r16 = nir_build_alu(&b, alu->op, srcs[0],
-                                               n > 1 ? srcs <inline-citation-chip>1</inline-citation-chip> : NULL,
+                                               n > 1 ? *(srcs + 1) : NULL,
                                                n > 2 ? srcs[2] : NULL, NULL);
                   nir_def *r32 = nir_f2f32(&b, r16);
                   nir_def_rewrite_uses(&alu->def, r32);
